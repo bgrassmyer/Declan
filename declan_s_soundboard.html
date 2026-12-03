@@ -1,0 +1,1869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Declan's Voices" />
+  <meta name="theme-color" content="#FAF7F2" />
+  <title>Declan's Soundboard — Permanent Voice Archive</title>
+
+  <!-- Google Fonts: Fraunces for warm keepsake headings + Inter for crisp UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- JSZip for self-contained Forever Vault (.zip) export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            serif: ['Fraunces', 'Georgia', 'serif'],
+          },
+          colors: {
+            linen: '#FAF7F2',
+            sand: '#F1ECE2',
+            charcoal: '#2D2926',
+            muted: '#6E665F',
+            terracotta: {
+              50: '#FDF3EF',
+              100: '#FAE3DA',
+              500: '#D96B43',
+              600: '#C05630',
+            },
+            sage: {
+              50: '#F1F6F3',
+              100: '#DFECE3',
+              500: '#5B8266',
+              600: '#486952',
+            },
+            mustard: {
+              50: '#FDF8EC',
+              100: '#F9EED2',
+              500: '#E0A948',
+              600: '#BE892B',
+            },
+            skywarm: {
+              50: '#F0F6F9',
+              100: '#DCEBF2',
+              500: '#4A89A8',
+              600: '#39708C',
+            },
+            plum: {
+              50: '#F8F3FA',
+              100: '#EFE4F4',
+              500: '#8A639E',
+              600: '#714E84',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #FAF7F2;
+      color: #2D2926;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    /* Tactile 3D physical circular push-button */
+    .circle-button {
+      aspect-ratio: 1 / 1;
+      border-radius: 9999px;
+      transition: transform 0.13s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.13s ease, border-color 0.2s ease;
+      box-shadow:
+        0 8px 0 0 rgba(45, 41, 38, 0.11),
+        0 14px 26px -6px rgba(45, 41, 38, 0.10),
+        inset 0 2px 4px 0 rgba(255, 255, 255, 0.85);
+    }
+
+    .circle-button:active:not(.edit-active) {
+      transform: translateY(6px) scale(0.965);
+      box-shadow:
+        0 2px 0 0 rgba(45, 41, 38, 0.11),
+        0 4px 10px -2px rgba(45, 41, 38, 0.08),
+        inset 0 2px 4px 0 rgba(255, 255, 255, 0.6);
+    }
+
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+      box-shadow: 0 3px 0 0 rgba(45, 41, 38, 0.12);
+    }
+
+    .tactile-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 0 rgba(45, 41, 38, 0.12);
+    }
+
+    @keyframes eqBounce {
+      0%, 100% { height: 24%; }
+      50% { height: 100%; }
+    }
+
+    .eq-bar {
+      animation: eqBounce 0.6s ease-in-out infinite;
+    }
+    .eq-bar:nth-child(2) { animation-delay: 0.15s; }
+    .eq-bar:nth-child(3) { animation-delay: 0.3s; }
+    .eq-bar:nth-child(4) { animation-delay: 0.1s; }
+
+    @keyframes softPulse {
+      0%, 100% {
+        box-shadow:
+          0 0 0 0 rgba(217, 107, 67, 0.42),
+          0 8px 0 0 rgba(45, 41, 38, 0.11),
+          0 14px 26px -6px rgba(45, 41, 38, 0.10);
+      }
+      50% {
+        box-shadow:
+          0 0 0 14px rgba(217, 107, 67, 0),
+          0 8px 0 0 rgba(45, 41, 38, 0.11),
+          0 14px 26px -6px rgba(45, 41, 38, 0.10);
+      }
+    }
+
+    .playing-ring {
+      animation: softPulse 1.45s infinite;
+    }
+
+    .safe-top {
+      padding-top: max(1rem, env(safe-area-inset-top));
+    }
+    .safe-bottom {
+      padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-terracotta-100 selection:text-terracotta-600">
+
+  <!-- ===================================================================== -->
+  <!-- MAIN APP SHELL (Pure Circular User View + Discreet Admin Toggle)      -->
+  <!-- ===================================================================== -->
+  <div id="appContainer" class="flex-1 flex flex-col max-w-4xl w-full mx-auto px-4 sm:px-6 safe-top safe-bottom">
+
+    <!-- Minimal Header -->
+    <header class="flex items-center justify-between gap-3 py-2 sm:py-3">
+      <div class="flex items-center gap-2.5">
+        <span class="text-2xl sm:text-3xl select-none" aria-hidden="true">🧸</span>
+        <h1 class="font-serif text-xl sm:text-2xl font-bold text-charcoal tracking-tight">
+          Declan's Soundboard
+        </h1>
+      </div>
+
+      <!-- Discreet Admin / Edit Mode Controls -->
+      <div class="flex items-center gap-2">
+        <!-- Forever Vault Backup Button (Shown only in Edit / Upload Mode) -->
+        <button
+          id="archiveMenuBtn"
+          type="button"
+          title="Forever Vault Backup & Restore"
+          class="hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-sage-100 hover:bg-sage-100/80 text-sage-600 font-semibold text-xs border border-sage-500/25 transition"
+        >
+          <span>🏛️</span>
+          <span>Forever Vault</span>
+        </button>
+
+        <!-- Subtle Edit / Upload Pill Toggle -->
+        <button
+          id="editModeBtn"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/85 hover:bg-white text-muted hover:text-charcoal font-semibold text-xs border border-stone-200/90 shadow-2xs transition"
+        >
+          <span id="editModeIcon">⚙️</span>
+          <span id="editModeLabel">Edit / Upload</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Edit Mode Helper Banner (Hidden in User View) -->
+    <div id="editModeBanner" class="hidden mt-2 mb-1 px-4 py-2.5 rounded-2xl bg-terracotta-50 border border-terracotta-500/25 flex items-center justify-between gap-2 text-xs">
+      <span class="font-medium text-terracotta-600">
+        <strong>Edit / Upload Mode:</strong> Tap <strong>📁 MP3</strong> or <strong>🎙️ Rec</strong> on any button, drag &amp; drop audio files, or add new buttons.
+      </span>
+      <button id="doneEditingBtn" type="button" class="px-3 py-1 rounded-full bg-terracotta-500 text-white font-semibold text-xs shrink-0">
+        Done
+      </button>
+    </div>
+
+    <!-- Circular Soundboard Grid -->
+    <main class="flex-1 flex flex-col justify-center py-4 sm:py-6">
+      <div id="soundboardGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 sm:gap-6 place-items-center">
+        <!-- Circular buttons rendered dynamically -->
+      </div>
+
+      <!-- Hidden Single-Button Quick MP3/Audio Uploader -->
+      <input id="quickCardAudioInput" type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" class="hidden" />
+    </main>
+
+    <!-- Floating "+ Add Button" Pill (Shown ONLY in Edit / Upload Mode) -->
+    <div id="addButtonBar" class="hidden sticky bottom-4 z-30 justify-center pointer-events-none mt-2">
+      <button
+        id="openAddModalBtn"
+        type="button"
+        class="pointer-events-auto tactile-btn flex items-center gap-2 px-6 py-3 rounded-full bg-terracotta-500 hover:bg-terracotta-600 text-white font-semibold text-sm shadow-lg"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+        </svg>
+        <span>Add Circular Button</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- ADD / EDIT BUTTON MODAL (Emoji + Phrase + MP3 Upload or WAV Record)   -->
+  <!-- ===================================================================== -->
+  <div id="quoteModal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-charcoal/40 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-linen w-full max-w-md rounded-t-3xl sm:rounded-3xl border border-stone-200 shadow-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 bg-white border-b border-stone-200/80 flex items-center justify-between">
+        <h2 id="modalTitle" class="font-serif text-lg font-bold text-charcoal">Edit Circular Button</h2>
+        <button id="closeQuoteModalBtn" type="button" class="p-2 rounded-full hover:bg-sand text-muted hover:text-charcoal">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Form Body -->
+      <form id="quoteForm" class="p-6 overflow-y-auto space-y-5">
+        <input type="hidden" id="editingQuoteId" value="" />
+
+        <!-- Step 1: Audio Source (Upload MP3 or Record Live) -->
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-muted mb-2">
+            1. Declan's Voice Clip
+          </label>
+          <div class="grid grid-cols-2 gap-2 p-1 bg-sand rounded-2xl mb-3">
+            <button type="button" id="tabUploadBtn" class="audio-source-tab py-2 px-3 rounded-xl text-xs font-semibold bg-white text-charcoal shadow-xs transition">
+              📁 Upload MP3 / Audio
+            </button>
+            <button type="button" id="tabRecordBtn" class="audio-source-tab py-2 px-3 rounded-xl text-xs font-semibold text-muted hover:text-charcoal transition">
+              🎙️ Record Voice (.WAV)
+            </button>
+          </div>
+
+          <!-- Panel A: File Upload -->
+          <div id="uploadPanel" class="bg-white rounded-2xl p-4 border border-dashed border-stone-300 text-center">
+            <label for="audioFileInput" class="cursor-pointer flex flex-col items-center justify-center py-2">
+              <span class="text-2xl mb-1">🎵</span>
+              <span class="text-xs font-semibold text-charcoal">Choose .mp3, .m4a, .wav, or .ogg file</span>
+              <span class="text-[11px] text-muted mt-0.5">Select Declan's saved audio clip</span>
+              <input id="audioFileInput" type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg" class="hidden" />
+            </label>
+          </div>
+
+          <!-- Panel B: Live Microphone Recorder -->
+          <div id="recordPanel" class="hidden bg-white rounded-2xl p-4 border border-stone-200 text-center">
+            <div class="flex items-center justify-center gap-3">
+              <button
+                type="button"
+                id="recordToggleBtn"
+                class="tactile-btn inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-terracotta-500 hover:bg-terracotta-600 text-white font-semibold text-sm"
+              >
+                <span id="recordDot" class="w-2.5 h-2.5 rounded-full bg-white"></span>
+                <span id="recordBtnText">Start Recording</span>
+              </button>
+              <span id="recordTimer" class="font-mono text-sm font-semibold text-charcoal bg-sand px-3 py-1.5 rounded-xl">
+                00:00
+              </span>
+            </div>
+            <p id="recordStatusHint" class="text-xs text-muted mt-2">
+              Records uncompressed 16-bit PCM .WAV audio for permanent preservation.
+            </p>
+          </div>
+
+          <!-- Audio Preview Bar -->
+          <div id="audioPreviewBox" class="hidden mt-3 bg-sage-50 border border-sage-500/25 rounded-2xl p-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <button type="button" id="previewPlayBtn" class="w-9 h-9 rounded-full bg-sage-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                ▶
+              </button>
+              <div class="truncate">
+                <p id="previewFileName" class="text-xs font-semibold text-charcoal truncate">Audio clip ready</p>
+                <p id="previewDuration" class="text-[11px] text-sage-600">0:02</p>
+              </div>
+            </div>
+            <button type="button" id="clearAudioBtn" class="text-xs font-semibold text-muted hover:text-terracotta-600 px-2 py-1">
+              Remove
+            </button>
+          </div>
+        </div>
+
+        <!-- Step 2: Phrase -->
+        <div>
+          <label for="quoteTitleInput" class="block text-xs font-bold uppercase tracking-wider text-muted mb-1.5">
+            2. Button Phrase *
+          </label>
+          <input
+            id="quoteTitleInput"
+            type="text"
+            required
+            maxlength="60"
+            placeholder='e.g. "May I Have Snack, Please?"'
+            class="w-full px-4 py-3 rounded-2xl bg-white border border-stone-200 text-sm font-medium text-charcoal focus:outline-none focus:border-terracotta-500"
+          />
+        </div>
+
+        <!-- Step 3: Emoji & Button Color -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="customEmojiInput" class="block text-xs font-bold uppercase tracking-wider text-muted mb-1.5">
+              Button Emoji
+            </label>
+            <div class="flex items-center gap-1.5 flex-wrap bg-white p-2 rounded-2xl border border-stone-200">
+              <button type="button" data-emoji="🥺" class="emoji-choice w-8 h-8 rounded-xl bg-sand text-base flex items-center justify-center">🥺</button>
+              <button type="button" data-emoji="🎸" class="emoji-choice w-8 h-8 rounded-xl hover:bg-sand text-base flex items-center justify-center">🎸</button>
+              <button type="button" data-emoji="🚜" class="emoji-choice w-8 h-8 rounded-xl hover:bg-sand text-base flex items-center justify-center">🚜</button>
+              <button type="button" data-emoji="❤️" class="emoji-choice w-8 h-8 rounded-xl hover:bg-sand text-base flex items-center justify-center">❤️</button>
+              <button type="button" data-emoji="🚛" class="emoji-choice w-8 h-8 rounded-xl hover:bg-sand text-base flex items-center justify-center">🚛</button>
+              <button type="button" data-emoji="🧭" class="emoji-choice w-8 h-8 rounded-xl hover:bg-sand text-base flex items-center justify-center">🧭</button>
+              <button type="button" data-emoji="🍎" class="emoji-choice w-8 h-8 rounded-xl hover:bg-sand text-base flex items-center justify-center">🍎</button>
+              <input
+                id="customEmojiInput"
+                type="text"
+                maxlength="4"
+                placeholder="😊"
+                title="Type any emoji"
+                class="w-10 h-8 rounded-xl bg-sand/70 text-center text-base focus:outline-none focus:ring-2 focus:ring-terracotta-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-muted mb-1.5">
+              Button Color
+            </label>
+            <div class="flex items-center gap-2.5 bg-white p-2.5 rounded-2xl border border-stone-200">
+              <button type="button" data-color="terracotta" class="color-choice w-7 h-7 rounded-full bg-terracotta-500 ring-2 ring-offset-2 ring-charcoal"></button>
+              <button type="button" data-color="sage" class="color-choice w-7 h-7 rounded-full bg-sage-500"></button>
+              <button type="button" data-color="skywarm" class="color-choice w-7 h-7 rounded-full bg-skywarm-500"></button>
+              <button type="button" data-color="mustard" class="color-choice w-7 h-7 rounded-full bg-mustard-500"></button>
+              <button type="button" data-color="plum" class="color-choice w-7 h-7 rounded-full bg-plum-500"></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Submit Button -->
+        <div class="pt-1">
+          <button
+            id="saveQuoteSubmitBtn"
+            type="submit"
+            class="tactile-btn w-full py-3.5 rounded-2xl bg-terracotta-500 hover:bg-terracotta-600 text-white font-semibold text-sm sm:text-base flex items-center justify-center gap-2"
+          >
+            <span>Save Button</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- FOREVER VAULT (.ZIP) EXPORT, RESTORE & iOS HOME SCREEN GUIDE MODAL    -->
+  <!-- ===================================================================== -->
+  <div id="archiveModal" class="fixed inset-0 z-40 hidden items-end sm:items-center justify-center bg-charcoal/40 backdrop-blur-xs p-0 sm:p-4">
+    <div class="bg-linen w-full max-w-md rounded-t-3xl sm:rounded-3xl border border-stone-200 shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-white border-b border-stone-200/80 flex items-center justify-between">
+        <h2 class="font-serif text-lg font-bold text-charcoal">Forever Vault &amp; Backup</h2>
+        <button id="closeArchiveModalBtn" type="button" class="p-2 rounded-full hover:bg-sand text-muted hover:text-charcoal">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+        <!-- Forever Vault ZIP Export -->
+        <div class="bg-white p-4 rounded-2xl border border-stone-200 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-charcoal">🏛️ Download Forever Vault (.ZIP)</h3>
+            <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-sage-100 text-sage-600">
+              Future-Proof
+            </span>
+          </div>
+          <p class="text-xs text-muted leading-relaxed">
+            Packages every recording, <code class="text-charcoal">quotes_archive.json</code>, <code class="text-charcoal">README.txt</code>, and a self-contained <strong>offline_player.html</strong> that runs offline forever.
+          </p>
+          <button
+            id="exportArchiveBtn"
+            type="button"
+            class="tactile-btn w-full py-2.5 px-4 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-xs font-semibold flex items-center justify-center gap-2"
+          >
+            <span>Download Forever Vault (.ZIP)</span>
+          </button>
+        </div>
+
+        <!-- Restore / Import from Vault -->
+        <div class="bg-white p-4 rounded-2xl border border-stone-200 space-y-2.5">
+          <h3 class="text-sm font-bold text-charcoal">📥 Restore Vault</h3>
+          <p class="text-xs text-muted leading-relaxed">
+            Select <code class="text-charcoal">quotes_archive.json</code> together with your exported audio files to restore Declan's buttons on any device.
+          </p>
+          <label
+            for="restoreVaultInput"
+            class="tactile-btn cursor-pointer w-full py-2.5 px-4 rounded-xl bg-sand hover:bg-stone-200/80 text-charcoal text-xs font-semibold flex items-center justify-center gap-2"
+          >
+            <span>Select quotes_archive.json + Audio Files</span>
+            <input id="restoreVaultInput" type="file" multiple accept=".json,audio/*,.wav,.mp3,.m4a,.ogg" class="hidden" />
+          </label>
+        </div>
+
+        <!-- iPhone Home Screen Tip -->
+        <div class="bg-skywarm-50 p-4 rounded-2xl border border-skywarm-500/20 space-y-1.5">
+          <h3 class="text-sm font-bold text-skywarm-600">📱 Add to iPhone Home Screen</h3>
+          <p class="text-xs text-charcoal/80 leading-relaxed">
+            Open this page in Safari on iPhone, tap the <strong>Share</strong> icon at the bottom, and choose <strong>"Add to Home Screen"</strong> for a full-screen keepsake app icon.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- CUSTOM CONFIRMATION & TOAST NOTIFICATION UI                           -->
+  <!-- ===================================================================== -->
+  <div id="confirmDialog" class="fixed inset-0 z-50 hidden items-center justify-center bg-charcoal/45 backdrop-blur-xs p-4">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-6 border border-stone-200 shadow-2xl text-center">
+      <div class="w-12 h-12 rounded-2xl bg-terracotta-100 text-terracotta-600 mx-auto mb-3 flex items-center justify-center text-xl">
+        🗑️
+      </div>
+      <h3 class="font-serif text-base font-bold text-charcoal">Delete this button?</h3>
+      <p id="confirmDialogText" class="text-xs text-muted mt-1 leading-relaxed">
+        This will permanently remove the button from Declan's soundboard.
+      </p>
+      <div class="grid grid-cols-2 gap-2.5 mt-5">
+        <button id="confirmCancelBtn" type="button" class="py-2.5 rounded-xl bg-sand text-xs font-semibold text-charcoal">
+          Keep It
+        </button>
+        <button id="confirmDeleteBtn" type="button" class="py-2.5 rounded-xl bg-terracotta-500 text-xs font-semibold text-white">
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Toast Message -->
+  <div id="toastBanner" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200">
+    <div id="toastText" class="px-4 py-2 rounded-full bg-charcoal/95 text-white text-xs font-semibold shadow-lg">
+      Saved!
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC (Circular User View + IndexedDB Vault + WAV + ZIP)  -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, signInAnonymously, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+    // -----------------------------------------------------------------------
+    // 1. PRE-LOADED CIRCULAR SOUNDBOARD BUTTONS (Emoji + Phrase Only)
+    // -----------------------------------------------------------------------
+    const STARTER_QUOTES = [
+      {
+        id: 'declan-btn-1',
+        title: 'Please... Stay.',
+        emoji: '🥺',
+        color: 'terracotta',
+        duration: 0,
+        hasAudio: false,
+        order: 1
+      },
+      {
+        id: 'declan-btn-2',
+        title: 'Wonderwall',
+        emoji: '🎸',
+        color: 'mustard',
+        duration: 0,
+        hasAudio: false,
+        order: 2
+      },
+      {
+        id: 'declan-btn-3',
+        title: 'Excavator',
+        emoji: '🚜',
+        color: 'mustard',
+        duration: 0,
+        hasAudio: false,
+        order: 3
+      },
+      {
+        id: 'declan-btn-4',
+        title: 'I Love You Mama',
+        emoji: '❤️',
+        color: 'terracotta',
+        duration: 0,
+        hasAudio: false,
+        order: 4
+      },
+      {
+        id: 'declan-btn-5',
+        title: 'Big Truck',
+        emoji: '🚛',
+        color: 'skywarm',
+        duration: 0,
+        hasAudio: false,
+        order: 5
+      },
+      {
+        id: 'declan-btn-6',
+        title: 'Not Headed North, Not Headed South',
+        emoji: '🧭',
+        color: 'sage',
+        duration: 0,
+        hasAudio: false,
+        order: 6
+      },
+      {
+        id: 'declan-btn-7',
+        title: 'May I Have Snack, Please?',
+        emoji: '🍎',
+        color: 'plum',
+        duration: 0,
+        hasAudio: false,
+        order: 7
+      },
+      {
+        id: 'declan-btn-8',
+        title: 'Say Something New!',
+        emoji: '🧸',
+        color: 'sage',
+        duration: 0,
+        hasAudio: false,
+        order: 8
+      }
+    ];
+
+    const COLOR_STYLES = {
+      terracotta: {
+        surface: 'bg-gradient-to-b from-white to-terracotta-50/90 border-terracotta-500/30',
+        borderActive: 'border-terracotta-500',
+        bar: 'bg-terracotta-500'
+      },
+      sage: {
+        surface: 'bg-gradient-to-b from-white to-sage-50/90 border-sage-500/30',
+        borderActive: 'border-sage-500',
+        bar: 'bg-sage-500'
+      },
+      skywarm: {
+        surface: 'bg-gradient-to-b from-white to-skywarm-50/90 border-skywarm-500/30',
+        borderActive: 'border-skywarm-500',
+        bar: 'bg-skywarm-500'
+      },
+      mustard: {
+        surface: 'bg-gradient-to-b from-white to-mustard-50/90 border-mustard-500/30',
+        borderActive: 'border-mustard-500',
+        bar: 'bg-mustard-500'
+      },
+      plum: {
+        surface: 'bg-gradient-to-b from-white to-plum-50/90 border-plum-500/30',
+        borderActive: 'border-plum-500',
+        bar: 'bg-plum-500'
+      }
+    };
+
+    // -----------------------------------------------------------------------
+    // 2. APPLICATION STATE & OPTIONAL CLOUD SYNC
+    // -----------------------------------------------------------------------
+    let quotes = [];
+    let isEditMode = false;
+    let currentlyPlayingId = null;
+    let activeHtmlAudio = null;
+    let quickUploadTargetQuoteId = null;
+
+    // Firebase optional sync state
+    let db = null;
+    let currentUser = null;
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'declan-soundboard-default';
+
+    // Add/Edit Modal State
+    let selectedEmoji = '🧸';
+    let selectedColor = 'terracotta';
+    let pendingAudioBlob = null;
+    let pendingAudioFileName = '';
+    let pendingAudioDuration = 0;
+    let existingAudioExt = 'wav';
+
+    // PCM WAV Recorder state
+    let isRecordingWav = false;
+    let wavAudioCtx = null;
+    let wavMediaStream = null;
+    let wavScriptNode = null;
+    let wavSourceNode = null;
+    let wavLeftSamples = [];
+    let recordingInterval = null;
+    let recordingSeconds = 0;
+    let previewAudioObj = null;
+
+    // -----------------------------------------------------------------------
+    // 3. PERSISTENT INDEXEDDB STORAGE (With LocalStorage/Memory Fallback)
+    // -----------------------------------------------------------------------
+    const IDB_NAME = 'DeclanForeverVaultDB';
+    const IDB_VERSION = 1;
+    const IDB_AUDIO_STORE = 'audio_blobs';
+    const IDB_META_STORE = 'quotes_meta';
+    const LS_META_KEY = 'declan_circular_soundboard_v2';
+
+    const memoryAudioBlobs = new Map();
+
+    function openVaultDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+        try {
+          const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const idb = e.target.result;
+            if (!idb.objectStoreNames.contains(IDB_AUDIO_STORE)) {
+              idb.createObjectStore(IDB_AUDIO_STORE);
+            }
+            if (!idb.objectStoreNames.contains(IDB_META_STORE)) {
+              idb.createObjectStore(IDB_META_STORE, { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    async function saveAudioBlobToVault(quoteId, blob, fileExt = 'wav') {
+      if (!quoteId || !blob) return;
+      memoryAudioBlobs.set(quoteId, { blob, fileExt, savedAt: Date.now() });
+      try {
+        const idb = await openVaultDB();
+        await new Promise((resolve, reject) => {
+          const tx = idb.transaction(IDB_AUDIO_STORE, 'readwrite');
+          tx.objectStore(IDB_AUDIO_STORE).put({ blob, fileExt, savedAt: Date.now() }, quoteId);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (err) {
+        console.warn('IndexedDB audio save fallback to memory:', err);
+      }
+    }
+
+    async function getAudioBlobFromVault(quoteId) {
+      if (!quoteId) return null;
+      if (memoryAudioBlobs.has(quoteId)) {
+        return memoryAudioBlobs.get(quoteId);
+      }
+      try {
+        const idb = await openVaultDB();
+        const rec = await new Promise((resolve) => {
+          const tx = idb.transaction(IDB_AUDIO_STORE, 'readonly');
+          const req = tx.objectStore(IDB_AUDIO_STORE).get(quoteId);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+        if (rec) memoryAudioBlobs.set(quoteId, rec);
+        return rec;
+      } catch {
+        return null;
+      }
+    }
+
+    async function deleteAudioBlobFromVault(quoteId) {
+      memoryAudioBlobs.delete(quoteId);
+      try {
+        const idb = await openVaultDB();
+        const tx = idb.transaction(IDB_AUDIO_STORE, 'readwrite');
+        tx.objectStore(IDB_AUDIO_STORE).delete(quoteId);
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
+
+    async function syncMetadataListToVault(list) {
+      const cleanList = list.map(({ _localObjectUrl, ...rest }) => rest);
+      try {
+        localStorage.setItem(LS_META_KEY, JSON.stringify(cleanList));
+      } catch {
+        // Ignore localStorage sandbox errors
+      }
+      try {
+        const idb = await openVaultDB();
+        await new Promise((resolve, reject) => {
+          const tx = idb.transaction(IDB_META_STORE, 'readwrite');
+          const store = tx.objectStore(IDB_META_STORE);
+          store.clear();
+          cleanList.forEach((item) => store.put(item));
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (err) {
+        console.warn('IndexedDB metadata sync skipped:', err);
+      }
+    }
+
+    async function loadMetadataListFromVault() {
+      try {
+        const idb = await openVaultDB();
+        const idbList = await new Promise((resolve) => {
+          const tx = idb.transaction(IDB_META_STORE, 'readonly');
+          const req = tx.objectStore(IDB_META_STORE).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        });
+        if (idbList.length > 0) return idbList;
+      } catch {
+        // Fallback to localStorage
+      }
+      try {
+        const raw = localStorage.getItem(LS_META_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch {
+        // Fallback to starter quotes
+      }
+      return [];
+    }
+
+    async function syncSingleQuoteToCloud(quoteObj) {
+      if (!db || !currentUser) return;
+      try {
+        const { _localObjectUrl, ...cleanDoc } = quoteObj;
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'declan_quotes', cleanDoc.id);
+        await setDoc(ref, cleanDoc, { merge: true });
+      } catch (err) {
+        console.warn('Cloud metadata sync skipped:', err);
+      }
+    }
+
+    async function deleteSingleQuoteFromCloud(quoteId) {
+      if (!db || !currentUser) return;
+      try {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'declan_quotes', quoteId);
+        await deleteDoc(ref);
+      } catch (err) {
+        console.warn('Cloud delete skipped:', err);
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. UI HELPERS & GENTLE CHIME FEEDBACK
+    // -----------------------------------------------------------------------
+    function showToast(message) {
+      const banner = document.getElementById('toastBanner');
+      const text = document.getElementById('toastText');
+      text.textContent = message;
+      banner.classList.remove('opacity-0', '-translate-y-2');
+      banner.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(banner._timer);
+      banner._timer = setTimeout(() => {
+        banner.classList.remove('opacity-100', 'translate-y-0');
+        banner.classList.add('opacity-0', '-translate-y-2');
+      }, 2400);
+    }
+
+    function playGentleChime() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+
+        const notes = [523.25, 659.25]; // Warm C5 -> E5 soft chime
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+          gain.gain.setValueAtTime(0.0001, now + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.07, now + idx * 0.08 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.08);
+          osc.stop(now + idx * 0.08 + 0.3);
+        });
+        setTimeout(() => ctx.close().catch(() => {}), 500);
+      } catch {
+        // Ignore Web Audio restrictions
+      }
+    }
+
+    function openConfirmDialog(quoteTitle) {
+      return new Promise((resolve) => {
+        const dialog = document.getElementById('confirmDialog');
+        const text = document.getElementById('confirmDialogText');
+        const cancelBtn = document.getElementById('confirmCancelBtn');
+        const deleteBtn = document.getElementById('confirmDeleteBtn');
+
+        text.textContent = `Remove "${quoteTitle}" from Declan's soundboard?`;
+        dialog.classList.remove('hidden');
+        dialog.classList.add('flex');
+
+        const cleanup = (result) => {
+          dialog.classList.add('hidden');
+          dialog.classList.remove('flex');
+          cancelBtn.onclick = null;
+          deleteBtn.onclick = null;
+          resolve(result);
+        };
+
+        cancelBtn.onclick = () => cleanup(false);
+        deleteBtn.onclick = () => cleanup(true);
+      });
+    }
+
+    function formatDuration(sec) {
+      const s = Math.max(1, Math.round(sec || 0));
+      const mins = Math.floor(s / 60);
+      const rem = s % 60;
+      return `${mins}:${rem.toString().padStart(2, '0')}`;
+    }
+
+    function getFileExtension(filename) {
+      const clean = String(filename || '').split('?')[0].toLowerCase();
+      if (clean.endsWith('.mp3')) return 'mp3';
+      if (clean.endsWith('.m4a')) return 'm4a';
+      if (clean.endsWith('.ogg')) return 'ogg';
+      if (clean.endsWith('.webm')) return 'webm';
+      return 'wav';
+    }
+
+    function sanitizeFilenamePart(str) {
+      return String(str || 'quote')
+        .replace(/["'“”‘’]/g, '')
+        .replace(/[^a-zA-Z0-9\s-_]/g, '')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .slice(0, 48) || 'quote';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. AUDIO PLAYBACK & DIRECT UPLOAD IN EDIT MODE
+    // -----------------------------------------------------------------------
+    function stopAllAudio() {
+      if (activeHtmlAudio) {
+        activeHtmlAudio.pause();
+        activeHtmlAudio.currentTime = 0;
+        activeHtmlAudio = null;
+      }
+      if (currentlyPlayingId) {
+        currentlyPlayingId = null;
+        renderSoundboard();
+      }
+    }
+
+    async function playQuote(quote) {
+      if (currentlyPlayingId === quote.id) {
+        stopAllAudio();
+        return;
+      }
+
+      stopAllAudio();
+      currentlyPlayingId = quote.id;
+      renderSoundboard();
+
+      let playbackSrc = quote._localObjectUrl || '';
+      if (!playbackSrc) {
+        const cachedEntry = await getAudioBlobFromVault(quote.id);
+        if (cachedEntry && cachedEntry.blob) {
+          playbackSrc = URL.createObjectURL(cachedEntry.blob);
+          quote._localObjectUrl = playbackSrc;
+        }
+      }
+
+      if (playbackSrc) {
+        const audio = new Audio(playbackSrc);
+        activeHtmlAudio = audio;
+        audio.onended = () => {
+          if (currentlyPlayingId === quote.id) {
+            currentlyPlayingId = null;
+            activeHtmlAudio = null;
+            renderSoundboard();
+          }
+        };
+        audio.onerror = () => {
+          showToast('Could not play audio clip');
+          currentlyPlayingId = null;
+          activeHtmlAudio = null;
+          renderSoundboard();
+        };
+        audio.play().catch((err) => {
+          console.warn('Playback interrupted:', err);
+          currentlyPlayingId = null;
+          renderSoundboard();
+        });
+      } else {
+        // Gentle chime + brief pulse in User View when no audio is attached yet
+        playGentleChime();
+        showToast('No audio yet — switch to Edit / Upload to add MP3');
+        setTimeout(() => {
+          if (currentlyPlayingId === quote.id) {
+            currentlyPlayingId = null;
+            renderSoundboard();
+          }
+        }, 550);
+      }
+    }
+
+    function triggerQuickCardUpload(quoteId) {
+      quickUploadTargetQuoteId = quoteId;
+      const input = document.getElementById('quickCardAudioInput');
+      input.value = '';
+      input.click();
+    }
+
+    function probeAudioDuration(file) {
+      return new Promise((resolve) => {
+        const tempUrl = URL.createObjectURL(file);
+        const audio = new Audio(tempUrl);
+        audio.onloadedmetadata = () => {
+          const secs = Math.max(1, Math.round(audio.duration || 2));
+          URL.revokeObjectURL(tempUrl);
+          resolve(secs);
+        };
+        audio.onerror = () => {
+          URL.revokeObjectURL(tempUrl);
+          resolve(2);
+        };
+      });
+    }
+
+    async function attachAudioFileToQuote(quoteId, file) {
+      const quote = quotes.find((q) => q.id === quoteId);
+      if (!quote || !file) return;
+
+      try {
+        const ext = getFileExtension(file.name);
+        const durationSec = await probeAudioDuration(file);
+
+        await saveAudioBlobToVault(quote.id, file, ext);
+        if (quote._localObjectUrl) {
+          URL.revokeObjectURL(quote._localObjectUrl);
+        }
+        quote._localObjectUrl = URL.createObjectURL(file);
+        quote.audioExt = ext;
+        quote.duration = durationSec;
+        quote.hasAudio = true;
+
+        await syncMetadataListToVault(quotes);
+        await syncSingleQuoteToCloud(quote);
+        renderSoundboard();
+        showToast(`Attached audio to "${quote.title}"!`);
+      } catch (err) {
+        console.error('Audio attach error:', err);
+        showToast('Could not attach audio — please try again');
+      }
+    }
+
+    document.getElementById('quickCardAudioInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file || !quickUploadTargetQuoteId) return;
+      const targetId = quickUploadTargetQuoteId;
+      quickUploadTargetQuoteId = null;
+      await attachAudioFileToQuote(targetId, file);
+    });
+
+    // -----------------------------------------------------------------------
+    // 6. RENDERING CIRCULAR BUTTONS (Pure User View vs Edit / Upload Mode)
+    // -----------------------------------------------------------------------
+    function renderSoundboard() {
+      const grid = document.getElementById('soundboardGrid');
+
+      grid.innerHTML = quotes
+        .map((quote) => {
+          const theme = COLOR_STYLES[quote.color] || COLOR_STYLES.terracotta;
+          const isPlaying = currentlyPlayingId === quote.id;
+          const ringClass = isPlaying
+            ? `playing-ring border-2 ${theme.borderActive}`
+            : 'border-2';
+          const editClass = isEditMode ? 'edit-active' : '';
+
+          // Animated soundwave bars appear only while playing in User View
+          const playingWaveHtml = isPlaying && !isEditMode
+            ? `<div class="flex items-end justify-center gap-0.5 h-3.5 mt-1.5" aria-hidden="true">
+                 <span class="eq-bar w-1 rounded-full ${theme.bar}"></span>
+                 <span class="eq-bar w-1 rounded-full ${theme.bar}"></span>
+                 <span class="eq-bar w-1 rounded-full ${theme.bar}"></span>
+                 <span class="eq-bar w-1 rounded-full ${theme.bar}"></span>
+               </div>`
+            : '';
+
+          // Edit / Upload mode overlay controls inside the circular button
+          const editControlsHtml = isEditMode
+            ? `<div class="mt-2 flex flex-col items-center gap-1 w-full px-3">
+                 <div class="flex items-center justify-center gap-1 w-full">
+                   <button
+                     type="button"
+                     data-action="quick-upload"
+                     data-id="${quote.id}"
+                     title="Upload MP3 / Audio"
+                     class="px-2 py-1 rounded-full bg-terracotta-500 hover:bg-terracotta-600 text-white text-[10px] font-bold shadow-2xs transition"
+                   >
+                     📁 MP3
+                   </button>
+                   <button
+                     type="button"
+                     data-action="quick-record"
+                     data-id="${quote.id}"
+                     title="Record Voice"
+                     class="px-2 py-1 rounded-full bg-sage-500 hover:bg-sage-600 text-white text-[10px] font-bold shadow-2xs transition"
+                   >
+                     🎙️ Rec
+                   </button>
+                 </div>
+                 <div class="flex items-center justify-center gap-1.5">
+                   <button
+                     type="button"
+                     data-action="edit"
+                     data-id="${quote.id}"
+                     title="Edit emoji or phrase"
+                     class="px-2 py-0.5 rounded-full bg-sand hover:bg-stone-200 text-charcoal text-[10px] font-semibold"
+                   >
+                     ✏️ Edit
+                   </button>
+                   <button
+                     type="button"
+                     data-action="delete"
+                     data-id="${quote.id}"
+                     title="Delete button"
+                     class="px-2 py-0.5 rounded-full bg-terracotta-100 hover:bg-terracotta-500 hover:text-white text-terracotta-600 text-[10px] font-semibold transition"
+                   >
+                     🗑️
+                   </button>
+                 </div>
+               </div>`
+            : '';
+
+          return `
+            <div
+              data-card-id="${quote.id}"
+              role="button"
+              tabindex="0"
+              aria-label="${escapeHtml(quote.title)}"
+              class="sound-tile circle-button ${editClass} ${theme.surface} ${ringClass} w-full max-w-[185px] sm:max-w-[205px] p-4 flex flex-col items-center justify-center text-center cursor-pointer select-none relative"
+            >
+              <!-- Large Expressive Emoji -->
+              <div class="${isEditMode ? 'text-3xl sm:text-4xl mb-1' : 'text-4xl sm:text-5xl mb-2'} leading-none pointer-events-none">
+                ${quote.emoji || '🧸'}
+              </div>
+
+              <!-- Phrase Text Only -->
+              <span class="font-serif font-bold ${isEditMode ? 'text-xs sm:text-sm line-clamp-2' : 'text-sm sm:text-base line-clamp-3'} text-charcoal leading-snug px-2 pointer-events-none">
+                ${escapeHtml(quote.title)}
+              </span>
+
+              ${playingWaveHtml}
+              ${editControlsHtml}
+            </div>
+          `;
+        })
+        .join('');
+
+      // Attach click, keyboard & drag-and-drop listeners
+      grid.querySelectorAll('.sound-tile').forEach((card) => {
+        card.addEventListener('click', (e) => {
+          const actionBtn = e.target.closest('[data-action]');
+          const quoteId = card.dataset.cardId;
+          const quote = quotes.find((item) => item.id === quoteId);
+          if (!quote) return;
+
+          if (actionBtn) {
+            e.stopPropagation();
+            const action = actionBtn.dataset.action;
+            if (action === 'quick-upload') triggerQuickCardUpload(quote.id);
+            if (action === 'quick-record') openEditModal(quote, 'record');
+            if (action === 'edit') openEditModal(quote, 'upload');
+            if (action === 'delete') handleDeleteQuote(quote);
+            return;
+          }
+
+          if (!isEditMode) {
+            playQuote(quote);
+          }
+        });
+
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            const quote = quotes.find((item) => item.id === card.dataset.cardId);
+            if (quote && !isEditMode) playQuote(quote);
+          }
+        });
+
+        card.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          card.classList.add('ring-4', 'ring-terracotta-500/50');
+        });
+        card.addEventListener('dragleave', () => {
+          card.classList.remove('ring-4', 'ring-terracotta-500/50');
+        });
+        card.addEventListener('drop', async (e) => {
+          e.preventDefault();
+          card.classList.remove('ring-4', 'ring-terracotta-500/50');
+          const droppedFile = e.dataTransfer?.files?.[0];
+          if (droppedFile) {
+            await attachAudioFileToQuote(card.dataset.cardId, droppedFile);
+          }
+        });
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. DELETE ACTION
+    // -----------------------------------------------------------------------
+    async function handleDeleteQuote(quote) {
+      const confirmed = await openConfirmDialog(quote.title);
+      if (!confirmed) return;
+
+      if (currentlyPlayingId === quote.id) stopAllAudio();
+      await deleteAudioBlobFromVault(quote.id);
+      quotes = quotes.filter((q) => q.id !== quote.id);
+      await syncMetadataListToVault(quotes);
+      await deleteSingleQuoteFromCloud(quote.id);
+      renderSoundboard();
+      showToast('Button removed');
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. ADD / EDIT MODAL & UNIVERSAL 16-BIT PCM .WAV RECORDER
+    // -----------------------------------------------------------------------
+    const quoteModal = document.getElementById('quoteModal');
+
+    function resetQuoteModal() {
+      document.getElementById('quoteForm').reset();
+      document.getElementById('editingQuoteId').value = '';
+      document.getElementById('modalTitle').textContent = 'Add Circular Button';
+
+      selectedEmoji = '🧸';
+      selectedColor = 'terracotta';
+      pendingAudioBlob = null;
+      pendingAudioFileName = '';
+      pendingAudioDuration = 0;
+      existingAudioExt = 'wav';
+
+      document.getElementById('audioPreviewBox').classList.add('hidden');
+      stopRecordingIfActive();
+      highlightPickerSelections();
+      switchAudioTab('upload');
+    }
+
+    function openAddModal() {
+      stopAllAudio();
+      resetQuoteModal();
+      quoteModal.classList.remove('hidden');
+      quoteModal.classList.add('flex');
+    }
+
+    async function openEditModal(quote, initialTab = 'upload') {
+      stopAllAudio();
+      resetQuoteModal();
+      document.getElementById('modalTitle').textContent = 'Edit Circular Button';
+      document.getElementById('editingQuoteId').value = quote.id;
+      document.getElementById('quoteTitleInput').value = quote.title || '';
+
+      selectedEmoji = quote.emoji || '🧸';
+      selectedColor = quote.color || 'terracotta';
+      existingAudioExt = quote.audioExt || 'wav';
+      pendingAudioDuration = quote.duration || 2;
+      document.getElementById('customEmojiInput').value = selectedEmoji;
+
+      const cachedEntry = await getAudioBlobFromVault(quote.id);
+      if (cachedEntry && cachedEntry.blob) {
+        const localUrl = URL.createObjectURL(cachedEntry.blob);
+        showAudioPreview(`Saved .${cachedEntry.fileExt || 'wav'} voice clip`, pendingAudioDuration, localUrl);
+      }
+
+      highlightPickerSelections();
+      switchAudioTab(initialTab);
+      quoteModal.classList.remove('hidden');
+      quoteModal.classList.add('flex');
+    }
+
+    function closeQuoteModal() {
+      stopRecordingIfActive();
+      if (previewAudioObj) {
+        previewAudioObj.pause();
+        previewAudioObj = null;
+      }
+      quoteModal.classList.add('hidden');
+      quoteModal.classList.remove('flex');
+    }
+
+    function switchAudioTab(mode) {
+      const recordBtn = document.getElementById('tabRecordBtn');
+      const uploadBtn = document.getElementById('tabUploadBtn');
+      const recordPanel = document.getElementById('recordPanel');
+      const uploadPanel = document.getElementById('uploadPanel');
+
+      if (mode === 'record') {
+        recordBtn.classList.add('bg-white', 'text-charcoal', 'shadow-xs');
+        recordBtn.classList.remove('text-muted');
+        uploadBtn.classList.remove('bg-white', 'text-charcoal', 'shadow-xs');
+        uploadBtn.classList.add('text-muted');
+        recordPanel.classList.remove('hidden');
+        uploadPanel.classList.add('hidden');
+      } else {
+        uploadBtn.classList.add('bg-white', 'text-charcoal', 'shadow-xs');
+        uploadBtn.classList.remove('text-muted');
+        recordBtn.classList.remove('bg-white', 'text-charcoal', 'shadow-xs');
+        recordBtn.classList.add('text-muted');
+        uploadPanel.classList.remove('hidden');
+        recordPanel.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('tabRecordBtn').addEventListener('click', () => switchAudioTab('record'));
+    document.getElementById('tabUploadBtn').addEventListener('click', () => switchAudioTab('upload'));
+
+    // Encode Float32 PCM buffers into a standard 16-bit mono PCM .WAV Blob
+    function encodePcmToWavBlob(chunks, sampleRate) {
+      let totalLength = 0;
+      for (const chunk of chunks) totalLength += chunk.length;
+      const merged = new Float32Array(totalLength);
+      let offset = 0;
+      for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.length;
+      }
+
+      const numChannels = 1;
+      const bitsPerSample = 16;
+      const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+      const blockAlign = (numChannels * bitsPerSample) / 8;
+      const dataByteLength = merged.length * 2;
+      const buffer = new ArrayBuffer(44 + dataByteLength);
+      const view = new DataView(buffer);
+
+      const writeStr = (pos, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(pos + i, str.charCodeAt(i));
+      };
+
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + dataByteLength, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, numChannels, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, byteRate, true);
+      view.setUint16(32, blockAlign, true);
+      view.setUint16(34, bitsPerSample, true);
+      writeStr(36, 'data');
+      view.setUint32(40, dataByteLength, true);
+
+      let writePos = 44;
+      for (let i = 0; i < merged.length; i++, writePos += 2) {
+        const clamped = Math.max(-1, Math.min(1, merged[i]));
+        view.setInt16(writePos, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
+      }
+
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    async function toggleMicrophoneRecording() {
+      if (isRecordingWav) {
+        stopRecordingIfActive();
+        return;
+      }
+
+      try {
+        wavMediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true
+          }
+        });
+
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        wavAudioCtx = new AudioContextClass();
+        if (wavAudioCtx.state === 'suspended') {
+          await wavAudioCtx.resume();
+        }
+
+        wavLeftSamples = [];
+        recordingSeconds = 0;
+        isRecordingWav = true;
+        document.getElementById('recordTimer').textContent = '00:00';
+
+        wavSourceNode = wavAudioCtx.createMediaStreamSource(wavMediaStream);
+        wavScriptNode = wavAudioCtx.createScriptProcessor(4096, 1, 1);
+
+        wavScriptNode.onaudioprocess = (event) => {
+          if (!isRecordingWav) return;
+          const inputChannel = event.inputBuffer.getChannelData(0);
+          wavLeftSamples.push(new Float32Array(inputChannel));
+        };
+
+        wavSourceNode.connect(wavScriptNode);
+        wavScriptNode.connect(wavAudioCtx.destination);
+
+        document.getElementById('recordBtnText').textContent = 'Stop Recording';
+        document.getElementById('recordDot').classList.add('animate-ping');
+        document.getElementById('recordStatusHint').textContent = 'Recording Declan in 16-bit WAV... tap Stop when finished.';
+
+        recordingInterval = setInterval(() => {
+          recordingSeconds += 1;
+          document.getElementById('recordTimer').textContent = formatDuration(recordingSeconds).padStart(5, '0');
+        }, 1000);
+      } catch (err) {
+        console.error('Microphone access denied:', err);
+        showToast('Microphone unavailable — upload an MP3/WAV file instead');
+      }
+    }
+
+    function stopRecordingIfActive() {
+      clearInterval(recordingInterval);
+      if (isRecordingWav) {
+        isRecordingWav = false;
+        const sampleRate = wavAudioCtx ? wavAudioCtx.sampleRate : 44100;
+
+        if (wavScriptNode) {
+          wavScriptNode.disconnect();
+          wavScriptNode = null;
+        }
+        if (wavSourceNode) {
+          wavSourceNode.disconnect();
+          wavSourceNode = null;
+        }
+        if (wavMediaStream) {
+          wavMediaStream.getTracks().forEach((t) => t.stop());
+          wavMediaStream = null;
+        }
+        if (wavAudioCtx) {
+          wavAudioCtx.close().catch(() => {});
+          wavAudioCtx = null;
+        }
+
+        if (wavLeftSamples.length > 0) {
+          const wavBlob = encodePcmToWavBlob(wavLeftSamples, sampleRate);
+          pendingAudioBlob = wavBlob;
+          pendingAudioFileName = `declan-${Date.now()}.wav`;
+          pendingAudioDuration = Math.max(1, recordingSeconds);
+          const localUrl = URL.createObjectURL(wavBlob);
+          showAudioPreview('16-bit PCM .WAV Recording Ready', pendingAudioDuration, localUrl);
+        }
+      }
+
+      document.getElementById('recordBtnText').textContent = 'Start Recording';
+      document.getElementById('recordDot').classList.remove('animate-ping');
+      document.getElementById('recordStatusHint').textContent =
+        'Records uncompressed 16-bit PCM .WAV audio for permanent preservation.';
+    }
+
+    document.getElementById('recordToggleBtn').addEventListener('click', toggleMicrophoneRecording);
+
+    document.getElementById('audioFileInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      pendingAudioBlob = file;
+      pendingAudioFileName = file.name;
+      const objectUrl = URL.createObjectURL(file);
+
+      const tempAudio = new Audio(objectUrl);
+      tempAudio.onloadedmetadata = () => {
+        pendingAudioDuration = Math.max(1, Math.round(tempAudio.duration || 2));
+        showAudioPreview(file.name, pendingAudioDuration, objectUrl);
+      };
+      tempAudio.onerror = () => {
+        pendingAudioDuration = 3;
+        showAudioPreview(file.name, pendingAudioDuration, objectUrl);
+      };
+    });
+
+    function showAudioPreview(label, durationSec, playbackUrl) {
+      const box = document.getElementById('audioPreviewBox');
+      document.getElementById('previewFileName').textContent = label;
+      document.getElementById('previewDuration').textContent = formatDuration(durationSec);
+      box.classList.remove('hidden');
+
+      const playBtn = document.getElementById('previewPlayBtn');
+      playBtn.onclick = () => {
+        if (previewAudioObj) {
+          previewAudioObj.pause();
+          previewAudioObj = null;
+          playBtn.textContent = '▶';
+          return;
+        }
+        previewAudioObj = new Audio(playbackUrl);
+        playBtn.textContent = '⏸';
+        previewAudioObj.onended = () => {
+          playBtn.textContent = '▶';
+          previewAudioObj = null;
+        };
+        previewAudioObj.play();
+      };
+    }
+
+    document.getElementById('clearAudioBtn').addEventListener('click', () => {
+      pendingAudioBlob = null;
+      document.getElementById('audioPreviewBox').classList.add('hidden');
+      document.getElementById('audioFileInput').value = '';
+    });
+
+    function highlightPickerSelections() {
+      document.querySelectorAll('.emoji-choice').forEach((btn) => {
+        if (btn.dataset.emoji === selectedEmoji) {
+          btn.classList.add('bg-terracotta-100', 'ring-2', 'ring-terracotta-500');
+        } else {
+          btn.classList.remove('bg-terracotta-100', 'ring-2', 'ring-terracotta-500');
+        }
+      });
+
+      document.querySelectorAll('.color-choice').forEach((btn) => {
+        if (btn.dataset.color === selectedColor) {
+          btn.classList.add('ring-2', 'ring-offset-2', 'ring-charcoal');
+        } else {
+          btn.classList.remove('ring-2', 'ring-offset-2', 'ring-charcoal');
+        }
+      });
+    }
+
+    document.querySelectorAll('.emoji-choice').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedEmoji = btn.dataset.emoji;
+        document.getElementById('customEmojiInput').value = selectedEmoji;
+        highlightPickerSelections();
+      });
+    });
+
+    document.getElementById('customEmojiInput').addEventListener('input', (e) => {
+      const val = e.target.value.trim();
+      if (val) {
+        selectedEmoji = val;
+        highlightPickerSelections();
+      }
+    });
+
+    document.querySelectorAll('.color-choice').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedColor = btn.dataset.color;
+        highlightPickerSelections();
+      });
+    });
+
+    document.getElementById('quoteForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitBtn = document.getElementById('saveQuoteSubmitBtn');
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span>Saving...</span>';
+
+      try {
+        const editingId = document.getElementById('editingQuoteId').value;
+        const title = document.getElementById('quoteTitleInput').value.trim();
+        const customEmoji = document.getElementById('customEmojiInput').value.trim();
+        const finalEmoji = customEmoji || selectedEmoji || '🧸';
+
+        const targetId = editingId || `declan-btn-${Date.now()}`;
+        const finalAudioExt = pendingAudioBlob ? getFileExtension(pendingAudioFileName) : existingAudioExt;
+        let localUrl = '';
+
+        if (pendingAudioBlob) {
+          await saveAudioBlobToVault(targetId, pendingAudioBlob, finalAudioExt);
+          localUrl = URL.createObjectURL(pendingAudioBlob);
+        }
+
+        const existingQuote = editingId ? quotes.find((q) => q.id === editingId) : null;
+        const alreadyHadAudio = Boolean(existingQuote && existingQuote.hasAudio);
+        const hasAudio = Boolean(pendingAudioBlob || alreadyHadAudio);
+
+        const updatedFields = {
+          title,
+          emoji: finalEmoji,
+          color: selectedColor,
+          audioExt: finalAudioExt || 'wav',
+          duration: pendingAudioDuration || 2,
+          hasAudio
+        };
+
+        let savedRecord = null;
+        if (editingId) {
+          quotes = quotes.map((q) => {
+            if (q.id !== editingId) return q;
+            if (localUrl && q._localObjectUrl) URL.revokeObjectURL(q._localObjectUrl);
+            savedRecord = {
+              ...q,
+              ...updatedFields,
+              ...(localUrl ? { _localObjectUrl: localUrl } : {})
+            };
+            return savedRecord;
+          });
+        } else {
+          savedRecord = {
+            id: targetId,
+            order: quotes.length + 1,
+            ...(localUrl ? { _localObjectUrl: localUrl } : {}),
+            ...updatedFields
+          };
+          quotes.push(savedRecord);
+        }
+
+        await syncMetadataListToVault(quotes);
+        if (savedRecord) await syncSingleQuoteToCloud(savedRecord);
+        renderSoundboard();
+        showToast('Saved button!');
+        closeQuoteModal();
+      } catch (err) {
+        console.error('Error saving quote:', err);
+        showToast('Could not save — please try again');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<span>Save Button</span>';
+      }
+    });
+
+    // -----------------------------------------------------------------------
+    // 9. EDIT / UPLOAD TOGGLE & FOREVER VAULT (.ZIP) EXPORT / RESTORE
+    // -----------------------------------------------------------------------
+    function setEditMode(enabled) {
+      isEditMode = enabled;
+      const banner = document.getElementById('editModeBanner');
+      const btn = document.getElementById('editModeBtn');
+      const icon = document.getElementById('editModeIcon');
+      const label = document.getElementById('editModeLabel');
+      const vaultBtn = document.getElementById('archiveMenuBtn');
+      const addBar = document.getElementById('addButtonBar');
+
+      if (isEditMode) {
+        banner.classList.remove('hidden');
+        vaultBtn.classList.remove('hidden');
+        vaultBtn.classList.add('inline-flex');
+        addBar.classList.remove('hidden');
+        addBar.classList.add('flex');
+        btn.classList.add('bg-terracotta-500', 'text-white', 'border-terracotta-500');
+        btn.classList.remove('bg-white/85', 'text-muted', 'border-stone-200/90');
+        icon.textContent = '✓';
+        label.textContent = 'Done';
+      } else {
+        banner.classList.add('hidden');
+        vaultBtn.classList.add('hidden');
+        vaultBtn.classList.remove('inline-flex');
+        addBar.classList.add('hidden');
+        addBar.classList.remove('flex');
+        btn.classList.remove('bg-terracotta-500', 'text-white', 'border-terracotta-500');
+        btn.classList.add('bg-white/85', 'text-muted', 'border-stone-200/90');
+        icon.textContent = '⚙️';
+        label.textContent = 'Edit / Upload';
+      }
+      renderSoundboard();
+    }
+
+    document.getElementById('editModeBtn').addEventListener('click', () => setEditMode(!isEditMode));
+    document.getElementById('doneEditingBtn').addEventListener('click', () => setEditMode(false));
+    document.getElementById('openAddModalBtn').addEventListener('click', openAddModal);
+    document.getElementById('closeQuoteModalBtn').addEventListener('click', closeQuoteModal);
+
+    const archiveModal = document.getElementById('archiveModal');
+    document.getElementById('archiveMenuBtn').addEventListener('click', () => {
+      archiveModal.classList.remove('hidden');
+      archiveModal.classList.add('flex');
+    });
+    document.getElementById('closeArchiveModalBtn').addEventListener('click', () => {
+      archiveModal.classList.add('hidden');
+      archiveModal.classList.remove('flex');
+    });
+
+    // Self-contained standalone offline_player.html bundled inside the ZIP
+    function buildStandaloneOfflinePlayerHtml(catalogItems) {
+      const safeJson = JSON.stringify(catalogItems).replace(/</g, '\\u003c');
+      return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Declan's Soundboard — Standalone Offline Forever Player</title>
+<style>
+  :root { --bg: #FAF7F2; --card: #FFFFFF; --ink: #2D2926; --muted: #6E665F; --accent: #D96B43; --border: #E5DFD5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px 64px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  .wrap { max-width: 860px; margin: 0 auto; text-align: center; }
+  h1 { margin: 0 0 24px; font-family: Georgia, serif; font-size: 26px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 20px; justify-items: center; }
+  .btn { width: 175px; height: 175px; border-radius: 9999px; background: var(--card); border: 2px solid var(--border); padding: 16px; cursor: pointer; box-shadow: 0 7px 0 rgba(45,41,38,0.1); transition: transform 0.12s ease; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+  .btn:active { transform: translateY(5px); }
+  .btn.playing { border-color: var(--accent); }
+  .emoji { font-size: 40px; margin-bottom: 8px; }
+  .title { font-family: Georgia, serif; font-size: 14px; font-weight: 700; line-height: 1.3; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🧸 Declan's Soundboard</h1>
+  <div id="grid" class="grid"></div>
+</div>
+<script>
+  const QUOTES = ${safeJson};
+  let currentAudio = null;
+  let playingId = null;
+
+  function playClip(id, file) {
+    if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+    if (playingId === id) { playingId = null; renderGrid(); return; }
+    if (!file) return;
+    playingId = id;
+    renderGrid();
+    currentAudio = new Audio(file);
+    currentAudio.onended = () => { playingId = null; renderGrid(); };
+    currentAudio.play();
+  }
+
+  function renderGrid() {
+    const grid = document.getElementById('grid');
+    grid.innerHTML = QUOTES.map(q =>
+      '<button class="btn ' + (playingId === q.id ? 'playing' : '') + '" onclick="playClip(\\'' + q.id + '\\', \\'' + (q.localFile || '') + '\\')">' +
+        '<div class="emoji">' + (q.emoji || '🧸') + '</div>' +
+        '<div class="title">' + q.title.replace(/</g, '&lt;') + '</div>' +
+      '</button>'
+    ).join('');
+  }
+
+  renderGrid();
+<\/script>
+</body>
+</html>`;
+    }
+
+    // Export Complete Forever Vault (.ZIP)
+    document.getElementById('exportArchiveBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('exportArchiveBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<span>Packaging Forever Vault...</span>';
+
+      try {
+        const catalogItems = [];
+        const zip = typeof JSZip !== 'undefined' ? new JSZip() : null;
+        const audioFolder = zip ? zip.folder('audio') : null;
+        const usedFilenames = new Set();
+
+        for (const q of quotes) {
+          let localRelPath = null;
+
+          const cached = await getAudioBlobFromVault(q.id);
+          if (cached && cached.blob && audioFolder) {
+            const ext = cached.fileExt || q.audioExt || 'wav';
+            const baseName = sanitizeFilenamePart(q.title);
+            let candidate = `${baseName}.${ext}`;
+            let counter = 2;
+            while (usedFilenames.has(candidate.toLowerCase())) {
+              candidate = `${baseName} (${counter}).${ext}`;
+              counter += 1;
+            }
+            usedFilenames.add(candidate.toLowerCase());
+            audioFolder.file(candidate, cached.blob);
+            localRelPath = `audio/${candidate}`;
+          }
+
+          catalogItems.push({
+            id: q.id,
+            title: q.title,
+            emoji: q.emoji || '🧸',
+            color: q.color || 'terracotta',
+            duration: q.duration || 2,
+            order: q.order || 0,
+            localFile: localRelPath
+          });
+        }
+
+        const archiveJson = {
+          schemaVersion: 4,
+          archiveTitle: "Declan's Soundboard — Forever Vault",
+          totalQuotes: catalogItems.length,
+          quotes: catalogItems
+        };
+
+        if (zip) {
+          zip.file('quotes_archive.json', JSON.stringify(archiveJson, null, 2));
+          zip.file('offline_player.html', buildStandaloneOfflinePlayerHtml(catalogItems));
+          zip.file(
+            'README.txt',
+            [
+              "DECLAN'S SOUNDBOARD — FOREVER VAULT ARCHIVE",
+              '============================================',
+              `Total Saved Buttons: ${catalogItems.length}`,
+              '',
+              'HOW TO PLAY OFFLINE FOREVER (NO INTERNET REQUIRED):',
+              '1. Unzip this folder onto any Mac, PC, external hard drive, or USB stick.',
+              '2. Double-click "offline_player.html" to open Declan\'s circular soundboard in any web browser.',
+              '3. All raw audio clips are stored in standard playable formats inside the /audio folder.',
+              '',
+              'HOW TO RESTORE TO ANY NEW BROWSER OR DEVICE:',
+              'Open Declan\'s Soundboard -> Edit / Upload -> Forever Vault -> "Restore Vault" and select quotes_archive.json along with the files in /audio.'
+            ].join('\n')
+          );
+
+          const zipBlob = await zip.generateAsync({ type: 'blob' });
+          const url = URL.createObjectURL(zipBlob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'Declans-Forever-Vault.zip';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('Forever Vault (.ZIP) downloaded!');
+        }
+      } catch (err) {
+        console.error('Vault export error:', err);
+        showToast('Export error — please try again');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Download Forever Vault (.ZIP)</span>';
+      }
+    });
+
+    // Restore Vault
+    document.getElementById('restoreVaultInput').addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (files.length === 0) return;
+
+      const jsonFile = files.find((f) => f.name.toLowerCase().endsWith('.json'));
+      if (!jsonFile) {
+        showToast('Please include quotes_archive.json when restoring');
+        return;
+      }
+
+      try {
+        const rawText = await jsonFile.text();
+        const parsed = JSON.parse(rawText);
+        const importedQuotes = Array.isArray(parsed.quotes) ? parsed.quotes : [];
+        if (importedQuotes.length === 0) {
+          showToast('No buttons found in archive file');
+          return;
+        }
+
+        const audioFileMap = new Map();
+        files.forEach((f) => {
+          if (!f.name.toLowerCase().endsWith('.json')) {
+            audioFileMap.set(f.name.toLowerCase(), f);
+          }
+        });
+
+        let restoredCount = 0;
+        for (const item of importedQuotes) {
+          const targetId = item.id || `restored-${Date.now()}-${restoredCount}`;
+          const matchedFileName = item.localFile ? item.localFile.split('/').pop().toLowerCase() : '';
+          const matchedBlob = matchedFileName ? audioFileMap.get(matchedFileName) : null;
+          let localUrl = '';
+
+          if (matchedBlob) {
+            const ext = getFileExtension(matchedBlob.name);
+            await saveAudioBlobToVault(targetId, matchedBlob, ext);
+            localUrl = URL.createObjectURL(matchedBlob);
+          }
+
+          const existingIdx = quotes.findIndex((q) => q.id === targetId);
+          const restoredRecord = {
+            id: targetId,
+            title: item.title || 'Untitled',
+            emoji: item.emoji || '🧸',
+            color: item.color || 'terracotta',
+            audioExt: getFileExtension(matchedFileName || 'wav'),
+            duration: item.duration || 2,
+            order: item.order || quotes.length + 1,
+            hasAudio: Boolean(matchedBlob || (existingIdx >= 0 && quotes[existingIdx].hasAudio)),
+            ...(localUrl ? { _localObjectUrl: localUrl } : {})
+          };
+
+          if (existingIdx >= 0) {
+            quotes[existingIdx] = { ...quotes[existingIdx], ...restoredRecord };
+          } else {
+            quotes.push(restoredRecord);
+          }
+          await syncSingleQuoteToCloud(restoredRecord);
+          restoredCount += 1;
+        }
+
+        await syncMetadataListToVault(quotes);
+        renderSoundboard();
+        e.target.value = '';
+        showToast(`Restored ${restoredCount} buttons!`);
+      } catch (err) {
+        console.error('Vault restore error:', err);
+        showToast('Could not read archive file');
+      }
+    });
+
+    // -----------------------------------------------------------------------
+    // 10. INITIALIZE CLOUD SYNC (IF AVAILABLE) & RENDER USER VIEW
+    // -----------------------------------------------------------------------
+    async function initCloudSync() {
+      try {
+        if (typeof __firebase_config === 'undefined') return;
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        if (!currentUser) return;
+        const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'declan_quotes');
+        onSnapshot(
+          colRef,
+          (snapshot) => {
+            if (snapshot.empty) return;
+            const cloudItems = [];
+            snapshot.forEach((docSnap) => {
+              cloudItems.push(docSnap.data());
+            });
+            cloudItems.sort((a, b) => (a.order || 0) - (b.order || 0));
+            quotes = cloudItems.map((c) => {
+              const localMatch = quotes.find((q) => q.id === c.id);
+              return {
+                ...c,
+                ...(localMatch && localMatch._localObjectUrl ? { _localObjectUrl: localMatch._localObjectUrl } : {})
+              };
+            });
+            syncMetadataListToVault(quotes);
+            renderSoundboard();
+          },
+          (err) => {
+            console.warn('Cloud listener inactive, using local vault:', err);
+          }
+        );
+      } catch (err) {
+        console.warn('Running in standalone local vault mode:', err);
+      }
+    }
+
+    async function initApp() {
+      const savedQuotes = await loadMetadataListFromVault();
+      if (savedQuotes.length > 0) {
+        quotes = savedQuotes.sort((a, b) => (a.order || 0) - (b.order || 0));
+      } else {
+        quotes = [...STARTER_QUOTES];
+        await syncMetadataListToVault(quotes);
+      }
+
+      renderSoundboard();
+      initCloudSync();
+    }
+
+    window.addEventListener('load', initApp);
+  </script>
+</body>
+</html>
